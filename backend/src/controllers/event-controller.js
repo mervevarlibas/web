@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { Event } from "../models/event-model.js";
 import { todayStart } from "../utils/date.js";
 
-const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v"];
+const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v", "owner"];
 
 function notFound(res) {
     return res.status(404).json({ error: { message: "Event not found" } });
@@ -48,7 +48,7 @@ export async function getEventById(req, res, next) {
 
 export async function createEvent(req, res, next) {
     try {
-        const event = await Event.create(req.body || {});
+        const event = await Event.create({...(req.body || {}), owner: req.user.id });
         res.status(201).json(event);
     } catch (err) {
         if (err.name === "ValidationError" || err.name === "CastError") {
