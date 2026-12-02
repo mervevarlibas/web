@@ -61,19 +61,28 @@ export async function createEvent(req, res, next) {
 export async function updateEvent(req, res, next) {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
+
+        const existing = await Event.findById(req.params.id);
+        if (!existing) return notFound(res);
+
+        if (existing.owner.toString() !== req.user.id) {
+            return res.status(403).json({ error: { message: "Forbidden" } });
+        }
+
         const body = req.body || {};
         if (Object.keys(body).length === 0) {
             return res.status(400).json({ error: { message: "Body is empty" } });
         }
+
         const korunan = Object.keys(body).filter((k) => KORUNAN_ALANLAR.includes(k));
         if (korunan.length > 0) {
             return res.status(400).json({ error: { message: `${korunan.join(", ")} cannot be changed` } });
         }
+
         const event = await Event.findByIdAndUpdate(req.params.id, body, {
             returnDocument: "after",
             runValidators: true,
         });
-        if (!event) return notFound(res);
         res.json(event);
     } catch (err) {
         if (err.name === "ValidationError" || err.name === "CastError") {
@@ -86,8 +95,15 @@ export async function updateEvent(req, res, next) {
 export async function deleteEvent(req, res, next) {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-        const event = await Event.findByIdAndDelete(req.params.id);
-        if (!event) return notFound(res);
+
+        const existing = await Event.findById(req.params.id);
+        if (!existing) return notFound(res);
+
+        if (existing.owner.toString() !== req.user.id) {
+            return res.status(403).json({ error: { message: "Forbidden" } });
+        }
+
+        await Event.findByIdAndDelete(req.params.id);
         res.status(204).end();
     } catch (err) {
         next(err);
